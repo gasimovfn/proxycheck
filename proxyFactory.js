@@ -67,18 +67,11 @@ const proxyFactory = (targetUrl) => {
     },
   });
 
-  proxy.on("proxyReq", (proxyReq) => {
-    for (const header of HOP_BY_HOP) {
-      proxyReq.removeHeader(header);
-    }
-  });
-
-  const sendError = (err, res) => {
+  const sendError = (err, _req, res) => {
     console.error("Proxy error:", err.code || "", err.message);
-    if (!res || res.headersSent) return;
+    if (!res || res.headersSent || typeof res.writeHead !== "function") return;
     const code = err.code || "UNKNOWN";
     const message = err.message || "Unknown error";
-    // 502/504-ü Cloudflare öz error page-i ilə əvəz edir; 500 keçir.
     res.writeHead(500, {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
@@ -94,7 +87,10 @@ const proxyFactory = (targetUrl) => {
   proxy.on("error", sendError);
 
   const handler = (req, res) => {
-    proxy.web(req, res, {}, (err) => sendError(err, res));
+    for (const header of HOP_BY_HOP) {
+      delete req.headers[header];
+    }
+    proxy.web(req, res, {}, sendError);
   };
 
   proxies.set(targetUrl, handler);
