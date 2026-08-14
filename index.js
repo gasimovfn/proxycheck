@@ -27,6 +27,10 @@ app.set("views", path.join(__dirname, "views"));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, "public")));
 
+app.get("/health", (req, res) => {
+  res.status(200).send("ok");
+});
+
 app.get("/proxy", (req, res) => {
   res.render("index", { error: null });
 });
@@ -56,6 +60,19 @@ app.use("/", (req, res, next) => {
   if (!lastTarget) {
     return res.redirect("/proxy");
   }
+
+  let targetHost = "";
+  try {
+    targetHost = new URL(lastTarget).hostname;
+  } catch {
+    return res.redirect("/proxy");
+  }
+
+  const requestHost = (req.hostname || "").replace(/^www\./, "");
+  if (targetHost.replace(/^www\./, "") === requestHost) {
+    return res.status(400).send("Öz domeninizi proxy edə bilməzsiniz.");
+  }
+
   proxyFactory(lastTarget)(req, res, next);
 });
 

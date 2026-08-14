@@ -76,8 +76,19 @@ const proxyFactory = (targetUrl) => {
   const sendError = (err, res) => {
     console.error("Proxy error:", err.code || "", err.message);
     if (!res || res.headersSent) return;
-    res.writeHead(502, { "Content-Type": "text/plain; charset=utf-8" });
-    res.end(`Proxy error: ${err.code || "UNKNOWN"} — ${err.message}`);
+    const code = err.code || "UNKNOWN";
+    const message = err.message || "Unknown error";
+    // 502/504-ü Cloudflare öz error page-i ilə əvəz edir; 500 keçir.
+    res.writeHead(500, {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+    });
+    res.end(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Proxy error</title></head>
+<body style="font-family:sans-serif;padding:40px">
+  <h1>Proxy error</h1>
+  <p><strong>${code}</strong> — ${message.replace(/</g, "&lt;")}</p>
+  <p><a href="/proxy">Yeni URL daxil et</a></p>
+</body></html>`);
   };
 
   proxy.on("error", sendError);
